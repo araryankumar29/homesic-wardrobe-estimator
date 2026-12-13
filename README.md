@@ -15,7 +15,6 @@ Single-page wardrobe estimator for Homesic Interiors & Design Pvt Ltd.
 ```
 index.html              the complete app
 assets/                 hero and card images reused from the kitchen builder
-apps-script.gs          Google Sheet lead endpoint
 README.md
 ```
 
@@ -27,7 +26,7 @@ Open `index.html` and edit the `CONFIG` object near the top of the script:
 const CONFIG = {
   whatsapp: '918527025058',
   leadEndpoint: '',   // Google Apps Script Web app URL
-  leadToken: '',      // same secret as apps-script.gs
+  leadToken: 'hs-…',  // same as TOKEN in the shared apps-script.gs
   leadCompany: 'Homesic',
   calendly: ''
 };
@@ -35,27 +34,20 @@ const CONFIG = {
 
 - `whatsapp` uses country code and no spaces. It is already set to the studio number.
 - `leadEndpoint` is empty by default. Until it is filled, every send uses the local fallback and the page reports **Saved on this device.**
-- `leadToken` must match `SECRET` in `apps-script.gs`.
+- `leadToken` is already set and must match `TOKEN` in the shared `apps-script.gs`.
 - `calendly` can stay empty.
 
 ## Google Sheet lead capture
 
-1. Create a Google Sheet named **Homesic Wardrobe Leads**.
-2. Name the tab **Leads**.
-3. Row 1 headers, in this exact order:
+All leads from the website, the kitchen estimator and the wardrobe estimator go to **one Google
+Sheet**, one row per lead, with a Source column saying where each came from. The Apps Script and
+the setup steps live in the **homesic-website** repo: `leads/apps-script.gs` and `leads/SETUP.md`.
 
-```
-Timestamp | Quote ID | Name | Phone | Email | City | Length (ft) | Height (ft) | Board | Finish | Handles | Hinge function | Lighting | Chitkini | Door lock | Hanger rods | Total | Breakdown | Line items | Floor plan | Reactions | Budget | Budget touched | Delivery mode | Feedback time
-```
+Paste the Web app URL from that setup into `CONFIG.leadEndpoint`. `CONFIG.leadToken` is already
+set and must match `TOKEN` in the script. Until `leadEndpoint` is filled, leads stay on this
+device only.
 
-4. Open **Extensions → Apps Script** and paste `apps-script.gs`.
-5. Replace `SECRET` with a long random string.
-6. Deploy → New deployment → Web app. Execute as **Me**, access **Anyone**.
-7. Copy the Web app URL into `CONFIG.leadEndpoint`.
-8. Copy the same secret into `CONFIG.leadToken`.
-9. Every Apps Script change needs a new deployment version.
-
-The page posts JSON with `fetch(url, { method: 'POST', body: JSON.stringify(payload) })` and no custom headers, so there is no CORS preflight. On success the status reads **Request sent to the studio.** On failure it reads **Could not reach the studio. Your request is saved on this device.**
+The page posts JSON with no custom headers, so there is no CORS preflight. On success the status reads **Request sent to the studio.** On failure it reads **Could not reach the studio. Your request is saved on this device.**
 
 ## Local fallback
 

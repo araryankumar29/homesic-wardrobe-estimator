@@ -1307,8 +1307,10 @@ html body .photo-view .pv-close{position:absolute;top:calc(14px + env(safe-area-
    ============================================================ */
 const CONFIG = {
   whatsapp: '918527025058',
-  leadEndpoint: '',        // paste the Google Apps Script Web app URL here
-  leadToken: '',           // same random token as the Apps Script SECRET
+  // Shared HOMESIC lead sheet: Google Apps Script Web app URL.
+  // Setup: leads/SETUP.md in the homesic-website repo. Empty = leads stay on this device.
+  leadEndpoint: '',
+  leadToken: 'hs-3ee2dfbd99f469a50e9e593e',   // same as TOKEN in apps-script.gs
   leadCompany: 'Homesic',
   calendly: ''
 };
@@ -1949,10 +1951,31 @@ async function sendLead(){
   save(); draw();
   if(!CONFIG.leadEndpoint){ state.sent = true; state.dirty = false; save(); draw(); return; }
   try {
-    const r = await fetch(CONFIG.leadEndpoint, { method:'POST', body:JSON.stringify({ token:CONFIG.leadToken, ...record }) });
+    const m = record.meeting && record.meeting.confirmed ? record.meeting : null;
+    const notes = [
+      record.reactions ? 'Reactions: ' + record.reactions : '',
+      record.budget_touched === 'yes' ? 'Budget: ' + inr(record.budget) : '',
+      m ? 'Meeting: ' + (m.mode === 'virtual' ? 'virtual' : 'in person, ' + m.city) : '',
+      record.plan_name ? 'Floor plan on device: ' + record.plan_name : ''
+    ].filter(Boolean).join(' · ');
+    const payload = {
+      token: CONFIG.leadToken,
+      source: 'Wardrobe estimator',
+      form: 'Wardrobe quote',
+      ref: record.quote_id,
+      name: record.name, phone: record.phone, email: record.email, city: record.city,
+      interest: 'Hinged wardrobe',
+      date: m ? m.date : '', time: m ? m.time : '',
+      message: notes,
+      total: record.total,
+      summary: `${record.length} × ${record.height} ft · ${record.board} · ${record.finish} · ${record.handles}`,
+      details: record.line_items + '\n' + record.breakdown,
+      page: location.href
+    };
+    const r = await fetch(CONFIG.leadEndpoint, { method:'POST', body:JSON.stringify(payload) });
     if(!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json().catch(() => ({}));
-    if(j && j.ok === false) throw new Error('rejected');
+    if(!j || j.ok !== true) throw new Error('rejected');
     state.lead.delivery = 'sent'; state.sent = true; state.dirty = false;
   } catch(err){
     state.lead.delivery = 'failed'; state.sent = false;
