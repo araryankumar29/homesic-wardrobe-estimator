@@ -1640,9 +1640,13 @@ function feedbackHtml(){
 }
 const MEET_SLOTS = ['10:00','11:30','13:00','15:00','16:30','18:00'];
 function meetState(){ state.meet = Object.assign({ mode:'virtual', date:'', time:'', city:'Gurugram', confirmed:false }, state.meet || {}); return state.meet; }
+function meetWhen(){
+  const m=meetState();
+  return m.date && m.time ? `${new Date(m.date+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})} · ${m.time}` : '';
+}
 function meetLabel(){
   const m=meetState();
-  return m.confirmed && m.date && m.time ? `✓ ${new Date(m.date+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})} · ${m.time}` : 'Virtual or at the centre';
+  return m.confirmed && meetWhen() ? '✓ ' + meetWhen() : 'Virtual or at the centre';
 }
 function meetingCard(){
   const m=meetState();
@@ -1652,8 +1656,19 @@ function meetingCard(){
       <div class="mc-modes"><button type="button" class="mc-mode${m.mode==='virtual'?' on':''}" data-act="meet-mode" data-mode="virtual"><b>Virtual meet</b><i>Video call, 30 minutes</i></button><button type="button" class="mc-mode${m.mode==='centre'?' on':''}" data-act="meet-mode" data-mode="centre"><b>Experience centre</b><i>See and touch the material</i></button></div>
       <label class="mc-type">Preferred date<input type="date" data-act="meet-date" value="${m.date}" min="${new Date().toISOString().slice(0,10)}"></label>
       <div class="sec-head"><span>Time</span></div><div class="mc-slots">${MEET_SLOTS.map(t=>`<button type="button" class="mc-slot${m.time===t?' on':''}" data-act="meet-time" data-time="${t}" aria-pressed="${m.time===t}">${t}</button>`).join('')}</div>
-      ${m.confirmed ? `<div class="mc-done"><b>Requested</b><span>${meetLabel()}</span><button type="button" class="mc-link" data-act="meet-clear">Change</button></div>` : `<div class="mc-foot"><span class="mc-hint">${m.date && m.time ? meetLabel() : 'Pick a date, then a time'}</span><button type="button" class="mc-go" data-act="meet-confirm"${m.date&&m.time?'':' disabled'}>Confirm</button></div>`}
+      ${meetFoot()}
     </div></div>`;
+}
+function meetFoot(){
+  const m=meetState();
+  return m.confirmed ? `<div class="mc-done"><b>Requested</b><span>${meetLabel()}</span><button type="button" class="mc-link" data-act="meet-clear">Change</button></div>` : `<div class="mc-foot"><span class="mc-hint">${meetWhen() || 'Pick a date, then a time'}</span><button type="button" class="mc-go" data-act="meet-confirm"${m.date&&m.time?'':' disabled'}>Confirm</button></div>`;
+}
+// date box: update the hint + Confirm in place. A full redraw would replace the input
+// mid-click (calendar never opens) or mid-typing (only the first digit lands).
+function syncMeetFoot(){
+  const card=$('meetCard'); if(!card) return;
+  const foot=card.querySelector('.mc-foot, .mc-done'); if(foot) foot.outerHTML=meetFoot();
+  const sub=card.querySelector('.mc-sub'); if(sub){ sub.textContent=meetLabel(); sub.classList.toggle('is-booked', !!meetState().confirmed); }
 }
 const EDIT_MAP={size:{title:'Wardrobe size',go:1},build:{title:'Board and finish',build:true},handle:{title:'Handles',key:'handle',opts:HANDLES},hingeBrand:{title:'Hinge brand',key:'hingeBrand',opts:HINGE_BRANDS},hinge:{title:'Hinge function',key:'hinge',opts:HINGES},lighting:{title:'Lighting',key:'lighting',opts:LIGHTING},accessories:{title:'Accessories',go:6}};
 function sheetBody(k){
@@ -1845,7 +1860,7 @@ stage.addEventListener('click', e => {
   else if(a === 'edit') openSheet(act.dataset.k);
   else if(a === 'meet-toggle'){ const c=act.closest('.mc'); if(c){const o=c.classList.toggle('open'); act.setAttribute('aria-expanded',o); meetState().open=o; save();} }
   else if(a === 'meet-mode'){ const m=meetState(); m.mode=act.dataset.mode; m.confirmed=false; save(); draw(); }
-  else if(a === 'meet-date'){ const m=meetState(); m.date=act.value; m.confirmed=false; save(); draw(); }
+  else if(a === 'meet-date'){ /* handled on change below; a redraw here would close the calendar */ }
   else if(a === 'meet-time'){ const m=meetState(); m.time=act.dataset.time; m.confirmed=false; save(); draw(); }
   else if(a === 'meet-confirm'){ const m=meetState(); m.confirmed=true; m.open=false; if(state.sent) state.dirty = true; save(); draw(); }
   else if(a === 'meet-clear'){ const m=meetState(); m.confirmed=false; save(); draw(); }
@@ -1864,7 +1879,7 @@ stage.addEventListener('input', e => {
   }
 });
 stage.addEventListener('change', e => {
-  if(e.target.dataset.act === 'meet-date'){ const m=meetState(); m.date=e.target.value; m.confirmed=false; save(); draw(); return; }
+  if(e.target.dataset.act === 'meet-date'){ const m=meetState(); m.date=e.target.value; m.confirmed=false; save(); syncMeetFoot(); return; }
   if(e.target.dataset.dim){ const k = e.target.dataset.dim; state[k] = String(half(e.target.value)); save(); updateSize(true); updateBar(); }
   if(e.target.id !== 'planInput') return;
   const f = e.target.files && e.target.files[0]; if(!f) return;
